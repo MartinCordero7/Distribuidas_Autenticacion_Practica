@@ -1,0 +1,80 @@
+name: securetask
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_AUTH_MODE: real
+        VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-tu-proyecto-firebase}
+        VITE_FIREBASE_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_WEB_AUTH_DOMAIN:-}
+        VITE_FIREBASE_APP_ID: ${FIREBASE_WEB_APP_ID:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-18083}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:18083}
+      BEHIND_PROXY: "true"
+      AUTH_MODE: real
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-tu-proyecto-firebase}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-securetask}
+      PGUSER: ${POSTGRES_USER:-securetask}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ${FIREBASE_SERVICE_ACCOUNT_FILE:-./secrets/service-account.json}
+        target: /run/secrets/firebase-service-account.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [app, database]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 8s
+      timeout: 4s
+      retries: 8
+
+  postgres:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-securetask}
+      POSTGRES_USER: ${POSTGRES_USER:-securetask}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+networks:
+  app:
+  database:
+    internal: true
+
+volumes:
+  pg_data:

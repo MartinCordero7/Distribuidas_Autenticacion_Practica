@@ -1,0 +1,20 @@
+{
+  "name": "securetask",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["frontend", "backend", "firebase"],
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:persistence": "node scripts/test-persistence.mjs",
+    "check:publication": "node scripts/check-publication.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.10.9",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

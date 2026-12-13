@@ -1,0 +1,37 @@
+# Arquitectura de SecureTask
+
+## Responsabilidades
+
+| Componente | Responsabilidad |
+| --- | --- |
+| React y Firebase Client SDK | Registro, inicio y cierre de sesión, recuperación, navegación y obtención del token de identidad. |
+| Nginx | Archivos del frontend, rutas de la aplicación React y proxy de `/api` al backend en la red Docker. |
+| Express y Firebase Admin SDK | Verificación de identidad y revocación, autorización, validación de entradas y API REST. |
+| PostgreSQL | Tareas y registro de migraciones. Cada tarea conserva el UID del propietario. |
+| Firebase Authentication | Identidades, proveedores de acceso, sesiones y claims administrativos. |
+
+## Flujo de una solicitud protegida
+
+1. Firebase autentica a la persona y su SDK conserva la sesión durante la vida de la pestaña. La página puede recargarse.
+2. React obtiene un ID token del SDK y lo envía con `Authorization: Bearer` al mismo origen.
+3. Nginx pasa la solicitud a Express. Express usa `verifyIdToken(token, true)` y obtiene el UID y el claim administrativo del resultado.
+4. Una operación personal consulta PostgreSQL con el UID verificado y el ID de la tarea como parámetros. Si el registro no pertenece al UID, la respuesta es HTTP 404.
+5. Para las rutas de administración también se comprueba el claim vigente en Firebase. El listado global es de solo lectura y la administración de roles ocurre fuera de HTTP.
+
+Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La migración y su registro usan una transacción y un bloqueo consultivo de PostgreSQL para evitar que dos instancias la apliquen simultáneamente.
+
+## Redes y modos
+
+| Modo | Identidad | Redes y datos |
+| --- | --- | --- |
+| Real | Proyecto de Firebase del estudiante y cuenta de servicio privada en el backend. | Proyecto Compose `securetask` y volumen PostgreSQL `pg_data`. El navegador y el backend necesitan salida a Firebase. |
+| Emulador | Firebase Authentication Emulator y proyecto `demo-securetask`. | Proyecto Compose `securetask-demo`, volumen de tareas `pg_demo_data` y volumen local de Auth `firebase_demo_data`. |
+
+La red `app` conecta el proxy con la API. Solo el backend se conecta a la red interna `database` junto con PostgreSQL. Los puertos publicados para el navegador y para el emulador están enlazados a la interfaz local. El modo real arranca únicamente con una cuenta de servicio correspondiente al proyecto y sin la variable `FIREBASE_AUTH_EMULATOR_HOST`.
+
+## Decisiones
+
+- Una tarea no necesita una fila de usuario en PostgreSQL. El UID actúa como identificador de identidad y Firebase conserva perfiles y credenciales.
+- Las estadísticas consultan PostgreSQL y cuentan las páginas de usuarios de Firebase en el momento de la solicitud. El modelo es apropiado para un proyecto académico de pequeña escala.
+- Los usuarios nuevos acceden con el rol USER por defecto. Solo el claim booleano `admin: true` concede ADMIN. Al retirar el claim, el script también revoca sesiones de Firebase y los endpoints administrativos consultan el permiso vigente.
+- Los datos de tareas y las cuentas emuladas se conservan en volúmenes separados. Para guardar la exportación de Auth, el emulador debe detenerse normalmente.

@@ -97,31 +97,30 @@ En PowerShell puedes copiar la plantilla con `Copy-Item .env.example .env`. En B
 
 El SDK web se configura al construir el frontend. Reconstruye la imagen si cambias las variables públicas. Las variables de activación del emulador se establecen mediante el segundo archivo Compose.
 
-## Ejecución mediante Docker Compose
+## Ejecución con Firebase Authentication real
 
 Desde la carpeta del proyecto con el archivo `.env` configurado, ejecuta:
 
-```bash
-docker compose up --build -d
-docker compose ps
+```powershell
+docker compose -p securetask-real up --build -d
+docker compose -p securetask-real ps
 ```
 
 Abre [SecureTask](http://localhost:18083). La API responde en [el endpoint de salud](http://localhost:18083/api/health) una vez que termina la migración y está disponible PostgreSQL.
 
-```bash
-docker compose logs --tail=100 frontend backend postgres
-docker compose down
-docker compose build --no-cache
-docker compose up -d
+```powershell
+docker compose -p securetask-real logs --tail=100 frontend backend postgres
 ```
 
-`down` conserva los volúmenes. El servicio de PostgreSQL se comunica por la red interna sin publicar un puerto en el anfitrión.
+El proyecto Compose `securetask-real` usa su propia red y su propio volumen de PostgreSQL. Así se conservan las cuentas y tareas del emulador y cada entorno mantiene su base de datos. PostgreSQL se comunica por la red interna sin publicar un puerto en el anfitrión.
+
+El estudiante comprobó el registro y el acceso con correo y contraseña, el inicio de sesión con Google y el acceso administrativo en el proyecto Firebase `task-692b5`. [Resultados de las pruebas y comprobaciones manuales](docs/pruebas.md).
 
 ## Ejecución mediante Firebase Authentication Emulator
 
 Puedes iniciar el modo emulado sin configurar un proyecto real ni montar credenciales:
 
-```bash
+```powershell
 docker compose -f compose.yaml -f compose.emulator.yaml up --build -d
 docker compose -f compose.yaml -f compose.emulator.yaml ps
 ```
@@ -133,18 +132,18 @@ docker compose -f compose.yaml -f compose.emulator.yaml logs --tail=100
 docker compose -f compose.yaml -f compose.emulator.yaml down
 ```
 
-Los modos usan proyectos Compose y volúmenes distintos. Detén el primero antes de iniciar el otro si usan el mismo puerto. Para evaluar ambos a la vez, asigna al modo real un puerto distinto mediante `APP_PORT` y `APP_ORIGIN`. Detén el emulador normalmente para que exporte sus cuentas al volumen local.
+Ambos modos usan el puerto 18083 de forma predeterminada. Para ejecutarlos al mismo tiempo, configura un puerto y origen `APP_PORT` y `APP_ORIGIN` diferentes para uno de ellos. Detén el emulador normalmente para que exporte sus cuentas al volumen local.
 
 ## Creación y asignación de administradores
 
 Primero registra la cuenta. Desde el entorno autorizado que controla el contenedor backend, ejecuta:
 
-```bash
-docker compose exec -T backend node backend/dist/scripts/admin-role.js grant email:admin@example.test
-docker compose exec -T backend node backend/dist/scripts/admin-role.js revoke email:admin@example.test
+```powershell
+docker compose -p securetask-real exec backend node backend/dist/scripts/admin-role.js grant "email:usuario@ejemplo.com"
+docker compose -p securetask-real exec backend node backend/dist/scripts/admin-role.js revoke "email:usuario@ejemplo.com"
 ```
 
-También puedes pasar `uid:UID_DE_FIREBASE`. En el emulador, antepón `docker compose -f compose.yaml -f compose.emulator.yaml exec -T backend` al mismo comando `node`. La persona promovida debe cerrar sesión e ingresar de nuevo para recibir el token actualizado. La retirada del rol también revoca las sesiones de la cuenta.
+También puedes pasar `uid:UID_DE_FIREBASE`. En el emulador, antepón `docker compose -f compose.yaml -f compose.emulator.yaml exec -T backend` al mismo comando `node`. Después de asignar o retirar el rol, cierra sesión e ingresa de nuevo para actualizar los permisos. La retirada de ADMIN también revoca las sesiones de la cuenta.
 
 ## API REST
 
@@ -197,9 +196,11 @@ Playwright y el script de persistencia leen el archivo `.env` si existe. Si prue
 
 ## Capturas reales del funcionamiento
 
+### Funcionamiento con Firebase Authentication Emulator
+
 Las capturas de la aplicación se tomaron con Playwright y cuentas de prueba de Firebase Authentication Emulator. La evidencia de infraestructura se obtuvo directamente en Docker Desktop.
 
-### Autenticación
+#### Autenticación
 
 **E01 · Inicio de sesión.** El formulario permite entrar con correo y contraseña y ofrece la opción de continuar con Google.
 
@@ -209,7 +210,7 @@ Las capturas de la aplicación se tomaron con Playwright y cuentas de prueba de 
 
 ![Registro de cuenta](docs/screenshots/02-registro.png)
 
-### Funcionalidades del usuario
+#### Funcionalidades del usuario
 
 **E03 · Panel personal.** Una cuenta USER recién registrada accede al resumen de sus tareas.
 
@@ -227,7 +228,7 @@ Las capturas de la aplicación se tomaron con Playwright y cuentas de prueba de 
 
 ![Perfil de usuario](docs/screenshots/06-perfil-usuario.png)
 
-### Funcionalidades administrativas
+#### Funcionalidades administrativas
 
 **E07 · Panel administrativo.** La cuenta ADMIN consulta el número de usuarios y las tareas agrupadas por estado.
 
@@ -237,37 +238,59 @@ Las capturas de la aplicación se tomaron con Playwright y cuentas de prueba de 
 
 ![Listado administrativo de usuarios](docs/screenshots/08-gestion-usuarios.png)
 
-### Control de acceso
+#### Control de acceso
 
 **E09 · Acceso denegado.** Una cuenta USER recibe el aviso al intentar abrir el panel administrativo.
 
 ![Acceso administrativo denegado](docs/screenshots/09-acceso-denegado.png)
 
-### Cierre de sesión
+#### Cierre de sesión
 
 **E10 · Sesión cerrada.** La aplicación vuelve al formulario de ingreso tras cerrar la sesión.
 
 ![Confirmación de cierre de sesión](docs/screenshots/10-cierre-sesion.png)
 
-### Infraestructura Docker
+#### Infraestructura Docker
 
 **E12 · Contenedores en ejecución.** Docker Desktop muestra PostgreSQL, Express, Nginx y Firebase Authentication Emulator en el grupo `securetask-demo`.
 
 ![Contenedores de SecureTask en Docker Desktop](docs/screenshots/11-contenedores-docker.jpg)
 
-### Integración con Firebase
+#### Integración con Firebase
 
 **E11 · Firebase Authentication Emulator.** La consola local muestra las cuentas utilizadas durante las pruebas.
 
 ![Consola de Firebase Authentication Emulator](docs/screenshots/12-firebase-authentication.png)
 
-**E13 · Acceso con Google.** La evidencia queda pendiente de un inicio de sesión con Google en un proyecto Firebase real. Consulta [la comprobación manual](docs/pruebas.md#verificación-manual-de-firebase-real).
+### Funcionamiento con Firebase Authentication real
+
+Las capturas corresponden a la comprobación manual del estudiante. Por privacidad se ocultaron los nombres, iniciales, correos, UID y detalles privados del entorno local que aparecían en pantalla. Se conservaron los proveedores de acceso, los roles, las tareas y el estado de los servicios.
+
+**E13 · Inicio de sesión mediante Google.** El selector de cuentas de Google muestra la solicitud de acceso al proyecto Firebase de SecureTask.
+
+![Selector de cuentas de Google para SecureTask](docs/screenshots/13-inicio-sesion-google.png)
+
+**E14 · Panel después de la autenticación.** El panel muestra una sesión activa con el rol USER y el resumen de las tareas de la cuenta.
+
+![Panel personal después de iniciar sesión con Google](docs/screenshots/14-dashboard-firebase-real.png)
+
+**E15 · Usuarios registrados en Firebase Console.** La consola muestra cuentas registradas con correo electrónico y con Google, identificadas por sus respectivos iconos.
+
+![Cuentas registradas con correo electrónico y Google en Firebase Console](docs/screenshots/15-usuarios-firebase-real.png)
+
+**E16 · Acceso al panel con el rol ADMIN.** El rol visible en la cabecera habilita la sección de administración y la consulta de tareas de otras cuentas.
+
+![Vista de tareas del sistema con el rol ADMIN](docs/screenshots/16-administrador-firebase-real.png)
+
+**E17 · Contenedores del entorno real.** Docker Desktop muestra frontend, backend y PostgreSQL bajo `securetask-real`, con respuestas HTTP 200 en los registros de la aplicación.
+
+![Tres servicios del entorno real en Docker Desktop](docs/screenshots/17-docker-firebase-real.png)
 
 ## Solución de problemas
 
 | Síntoma | Comprobación |
 | --- | --- |
-| Compose no conecta con Docker | Inicia Docker Desktop en modo Linux y ejecuta `docker compose ps`. |
+| Compose no conecta con Docker | Inicia Docker Desktop en modo Linux y consulta el entorno real con `docker compose -p securetask-real ps`. |
 | El backend no inicia en modo real | Verifica la ruta del JSON, que el usuario del contenedor pueda leerlo y que el ID corresponda al mismo proyecto de Firebase. Consulta los logs del backend. |
 | El navegador muestra error de dominio al entrar con Google | Agrega `localhost` en los dominios autorizados, confirma que el proveedor está habilitado y permite ventanas emergentes. |
 | La API responde 403 a una cuenta recién promovida | Cierra la sesión, vuelve a iniciar sesión y comprueba el rol en el perfil. |

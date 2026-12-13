@@ -24,7 +24,7 @@ Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La
 
 | Modo | Identidad | Redes y datos |
 | --- | --- | --- |
-| Real | Proyecto de Firebase del estudiante y cuenta de servicio privada en el backend. | Proyecto Compose `securetask` y volumen PostgreSQL `pg_data`. El navegador y el backend necesitan salida a Firebase. |
+| Real | Proyecto de Firebase del estudiante y cuenta de servicio privada en el backend. | Proyecto Compose `securetask-real` y volumen PostgreSQL `pg_data`. El navegador y el backend necesitan salida a Firebase. |
 | Emulador | Firebase Authentication Emulator y proyecto `demo-securetask`. | Proyecto Compose `securetask-demo`, volumen de tareas `pg_demo_data` y volumen local de Auth `firebase_demo_data`. |
 
 La red `app` conecta el proxy con la API. Solo el backend se conecta a la red interna `database` junto con PostgreSQL. Los puertos publicados para el navegador y para el emulador están enlazados a la interfaz local. El modo real arranca únicamente con una cuenta de servicio correspondiente al proyecto y sin la variable `FIREBASE_AUTH_EMULATOR_HOST`.
